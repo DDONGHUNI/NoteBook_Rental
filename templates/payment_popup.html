@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>예약금 결제</title>
+    <style>
+        .payment-title { margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .payment-form-group { margin-bottom: 15px; }
+        .payment-form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        .payment-form-group input, .payment-form-group select {
+            width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;
+            font-size: 1em;
+        }
+        .card-group { display: flex; gap: 5px; }
+        .card-group input { text-align: center; }
+
+        .expiry-cvc-group { display: flex; gap: 10px; }
+        .expiry-input { width: 40%; }
+        .cvc-input { width: 20%; }
+        .amount-info {
+            text-align: center; margin: 20px 0; padding: 10px;
+            border: 1px dashed #007bff; background-color: #e6f7ff;
+            font-weight: bold;
+        }
+        .payment-button {
+            padding: 10px; background-color: #007bff; color: white; border: none;
+            border-radius: 4px; cursor: pointer; width: 100%; font-size: 1.1em;
+        }
+        .payment-button:hover { background-color: #0056b3; }
+        .close-button {
+            position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 1.2em; cursor: pointer;
+        }
+        .form-row { display: flex; gap: 10px; }
+        .form-row > div { flex: 1; }
+    </style>
+</head>
+<body>
+    <button class="close-button" onclick="window.closePaymentPopup()">×</button>
+    <h2 class="payment-title">예약금 결제</h2>
+
+    <div class="amount-info">결제 금액: {{ "{:,.0f}".format(PAYMENT_AMOUNT|float) }}원</div>
+
+    <form id="payment-form" onsubmit="event.preventDefault(); submitPayment();">
+        <input type="hidden" name="rental_id" value="{{ rental_id }}">
+
+        <div class="form-row">
+            <div class="payment-form-group">
+                <label for="name">결제자 이름</label>
+                <input type="text" id="name" name="name" required placeholder="카드 소유주 이름">
+            </div>
+            <div class="payment-form-group">
+                <label for="birth_date">생년월일 (YYMMDD)</label>
+                <input type="text" id="birth_date" name="birth_date" maxlength="6" pattern="\d{6}" placeholder="예: 950101" required>
+            </div>
+        </div>
+
+        <div class="payment-form-group">
+            <label for="phone_number">연락처</label>
+            <input type="text" id="phone_number" name="phone_number" maxlength="11" pattern="\d{11}" placeholder="01012345678" required>
+        </div>
+
+        <div class="payment-form-group">
+            <label for="card_company">카드 회사</label>
+            <select id="card_company" name="card_company" required>
+                <option value="">선택</option>
+                <option value="국민카드">KB 국민카드</option>
+                <option value="신한카드">신한카드</option>
+                <option value="현대카드">현대카드</option>
+                <option value="삼성카드">삼성카드</option>
+                <option value="롯데카드">롯데카드</option>
+            </select>
+        </div>
+
+        <div class="payment-form-group">
+            <label>카드 번호 (16자리)</label>
+            <div class="card-group">
+                <input type="text" class="card-part" data-part="1" maxlength="4" placeholder="1234" required>
+                <input type="password" class="card-part" data-part="2" maxlength="4" placeholder="****" required>
+                <input type="password" class="card-part" data-part="3" maxlength="4" placeholder="****" required>
+                <input type="text" class="card-part" data-part="4" maxlength="4" placeholder="5678" required>
+            </div>
+            <input type="hidden" id="card_number_db" name="card_number">
+        </div>
+
+        <div class="payment-form-group expiry-cvc-group">
+            <div class="expiry-input">
+                <label>유효기간 (MM)</label>
+                <input type="text" id="expiry_month" name="expiry_month" maxlength="2" pattern="\d{2}" placeholder="MM" required>
+            </div>
+            <div class="expiry-input">
+                <label for="expiry_year">유효기간 (YY)</label>
+                <input type="text" id="expiry_year" name="expiry_year" maxlength="2" pattern="\d{2}" placeholder="YY" required>
+            </div>
+            <div class="cvc-input">
+                <label for="cvc">CVC (3자리)</label>
+                <input type="password" id="cvc" name="cvc" maxlength="3" pattern="\d{3}" required>
+            </div>
+        </div>
+
+        <button type="button" class="payment-button" onclick="submitPayment()">결제하기</button>
+    </form>
+
+
+    <script>
+        const CURRENT_DATE = new Date();
+        const CURRENT_YEAR = CURRENT_DATE.getFullYear() % 100; // 25
+        const CURRENT_MONTH = CURRENT_DATE.getMonth() + 1; // 10
+
+        // 카드 번호 자동 이동 및 숫자 제어 로직
+        document.querySelectorAll('.card-part').forEach(input => {
+            input.addEventListener('input', function() {
+                this.value = this.value.replace(/[^0-9]/g, '');
+                if (this.value.length === 4) {
+                    const nextPart = parseInt(this.dataset.part) + 1;
+                    const nextInput = document.querySelector(`.card-part[data-part="${nextPart}"]`);
+                    if (nextInput) {
+                        nextInput.focus();
+                    }
+                }
+            });
+        });
+
+        // 팝업 닫기 함수를 부모 창이 아닌 팝업 자신에게 정의합니다.
+        window.closePaymentPopup = function() {
+            window.close();
+
+            // 🚨 팝업이 닫힐 때, 부모 창에 등록된 임시 레코드 삭제 요청
+            if (window.opener && window.opener.handlePopupClose && !window.opener.isPaymentSuccess) {
+                 window.opener.handlePopupClose();
+            }
+        }
+
+        // 팝업 닫기 버튼이 눌렸을 때도 위의 로직이 실행되도록 합니다.
+        document.querySelector('.close-button').addEventListener('click', window.closePaymentPopup);
+
+
+        function checkExpiryDate(month, year) {
+            const expiryMonth = parseInt(month);
+            const expiryYear = parseInt(year);
+
+            if (isNaN(expiryMonth) || isNaN(expiryYear)) {
+                return '유효기간 형식이 올바르지 않습니다.';
+            }
+            if (expiryYear < CURRENT_YEAR) {
+                return '유효기간이 지났습니다.';
+            }
+            if (expiryYear === CURRENT_YEAR && expiryMonth < CURRENT_MONTH) {
+                return '유효기간이 지났습니다. (만료된 카드)';
+            }
+            if (expiryMonth < 1 || expiryMonth > 12) {
+                 return '유효기간의 월이 올바르지 않습니다.';
+            }
+
+            return null; // 유효함
+        }
+
+
+        function getFormData() {
+            // 🟢 [수정] 폼 ID를 사용해 객체 참조
+            const form = document.getElementById('payment-form');
+            const formData = new FormData(form);
+
+            // 카드 번호 합치기 및 숨김 필드에 저장
+            const cardParts = [
+                document.querySelector('.card-part[data-part="1"]').value,
+                document.querySelector('.card-part[data-part="2"]').value,
+                document.querySelector('.card-part[data-part="3"]').value,
+                document.querySelector('.card-part[data-part="4"]').value
+            ];
+
+            const fullCardNumber = cardParts.join('');
+            formData.set('card_number', fullCardNumber); // FormData 객체에 올바른 값으로 덮어씁니다.
+
+            return formData;
+        }
+
+
+        async function submitPayment() {
+            // 🟢 [수정] 폼 유효성 검사를 위해 form 객체를 직접 가져옵니다.
+            const form = document.getElementById('payment-form');
+
+            // 1. HTML5 기본 유효성 검사
+            if (!form.checkValidity()) {
+                // 이 함수는 required 필드가 채워지지 않았을 때 경고 메시지를 띄우고 false를 반환합니다.
+                form.reportValidity();
+                return;
+            }
+
+            const formData = getFormData();
+
+            // 2. 유효기간 검증 실행
+            const expiryCheckError = checkExpiryDate(formData.get('expiry_month'), formData.get('expiry_year'));
+            if (expiryCheckError) {
+                alert(expiryCheckError);
+                return;
+            }
+
+            // 3. 카드 번호 16자리 확인
+            if (formData.get('card_number').length !== 16) {
+                alert('카드 번호 16자리를 모두 정확히 입력해 주세요.');
+                return;
+            }
+
+
+            // 4. 결제 API 호출 (AJAX)
+            fetch('{{ url_for("payment_submit_endpoint") }}', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(error => Promise.reject(error));
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    alert('결제되었습니다. 대여 신청이 확정됩니다.');
+
+                    // 🟢 [수정] 부모 창에 성공했음을 알리는 플래그 설정 후 리다이렉트
+                    if (window.opener) {
+                        window.opener.isPaymentSuccess = true;
+                        window.opener.location.href = '{{ url_for("rent_page") }}';
+                    }
+
+                    window.close(); // 팝업 닫기
+
+                } else {
+                    alert('결제 실패: ' + data.message);
+                }
+            })
+            .catch(error => {
+                const errorMessage = error.message || '네트워크 오류가 발생했습니다.';
+                alert('결제 처리 오류: ' + errorMessage);
+                console.error('Payment Error:', error);
+            });
+        }
+    </script>
+</body>
+</html>

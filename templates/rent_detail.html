@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>대여 신청 상세</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px auto; max-width: 700px; }
+        h1 { border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .detail-info { list-style: none; padding: 0; }
+        .detail-info li { padding: 10px 0; border-bottom: 1px solid #f0f0f0; display: flex; }
+        .detail-info .label { font-weight: bold; width: 120px; color: #555; }
+        .status-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 12px; font-weight: bold;
+        }
+        .status-신청완료 { background-color: #e6f7ff; color: #1890ff; }
+        .status-대여진행중 { background-color: #fff1b8; color: #faad14; }
+        .status-대여완료 { background-color: #f6ffed; color: #52c41a; }
+        .admin-actions { margin-top: 30px; padding: 15px; border: 1px dashed #ff0000; background-color: #ffe0e0; }
+        .admin-actions button { padding: 10px 20px; background-color: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>대여 신청 상세 정보</h1>
+
+    <h2>신청 정보</h2>
+    <ul class="detail-info">
+        <li><span class="label">신청 품목</span> <span>{{ rental.item_category }}</span></li>
+        <li><span class="label">상태</span> <span class="status-badge status-{{ rental.status }}">{{ rental.status }}</span></li>
+        <li><span class="label">신청일</span> <span>{{ rental.applied_at }}</span></li>
+        <li><span class="label">세부 요청</span> <span>{{ rental.item_details if rental.item_details else '없음' }}</span></li>
+    </ul>
+
+    <h2>신청자 정보</h2>
+    <ul class="detail-info">
+        <li><span class="label">이름</span> <span>{{ rental.name }}</span></li>
+        <li><span class="label">아이디</span> <span>{{ rental.user_id }}</span></li>
+        <li><span class="label">이메일</span> <span>{{ rental.email }}</span></li>
+        <li><span class="label">과정명</span> <span>{{ rental.course }}</span></li>
+    </ul>
+
+    {% if is_admin %}
+    <div class="admin-actions">
+        <h3>🚨 관리자 전용 기능</h3>
+        <button onclick="alert('대여 상태 수정 기능은 아직 구현되지 않았습니다.')">대여 상태 수정</button>
+    </div>
+    {% endif %}
+
+    <div style="margin-top: 30px;">
+        <a href="{{ url_for('rent_page') }}">목록으로 돌아가기</a>
+    </div>
+</body>
+</html>

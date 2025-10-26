@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹해킹 게임</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .back-link { margin-top: 30px; display: block; }
+    </style>
+</head>
+<body>
+    <h1>웹해킹 게임 페이지</h1>
+    <p>여기에 웹해킹 게임 관련 내용이 들어갈 예정입니다.</p>
+
+    <p style="margin-top: 30px;">
+        {% if session.username %}
+            환영합니다, <b>{{ session.username }}</b>님! |
+            <a href="{{ url_for('profile') }}">마이페이지</a> |
+            <a href="{{ url_for('logout') }}">로그아웃</a>
+        {% else %}
+            <a href="{{ url_for('login', next=request.path) }}">로그인</a> |
+            <a href="{{ url_for('register', next=request.path) }}">회원가입</a>
+        {% endif %}
+    </p>
+
+    <a href="{{ url_for('main_page') }}" class="back-link">메인 페이지로 돌아가기</a>
+</body>
+</html>

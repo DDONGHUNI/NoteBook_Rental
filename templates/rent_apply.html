@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>노트북 대여 신청</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 20px; }
+        .container { width: 80%; max-width: 600px; margin: 0 auto; text-align: left; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], textarea, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        textarea { resize: vertical; height: 100px; }
+        .item-category-selection { display: flex; gap: 10px; margin-top: 10px; }
+        .item-category-selection label { display: inline-block; padding: 10px 15px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; }
+        .item-category-selection input[type="radio"]:checked + label { background-color: #007bff; color: white; border-color: #007bff; }
+        .item-category-selection input[type="radio"] { display: none; }
+
+        .user-info-box { background-color: #f8f9fa; padding: 15px; border-radius: 4px; margin-bottom: 20px; font-size: 0.9em; }
+        .user-info-box p { margin: 5px 0; }
+        .submit-btn { padding: 10px 20px; background-color: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1.1em; }
+        .submit-btn:hover { background-color: #218838; }
+
+        /* 이전 AJAX 방식의 팝업 오버레이 관련 CSS는 제거하거나 무시합니다. */
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>노트북 대여 신청</h1>
+
+        <div class="user-info-box">
+            <p><strong>신청자:</strong> {{ user.name }} ({{ user.course }})</p>
+            <p><strong>아이디:</strong> {{ user.user_id }}</p>
+            <p><strong>이메일:</strong> {{ user.email }}</p>
+        </div>
+        <form onsubmit="handleRentApply(event)">
+
+            <div class="form-group">
+                <label>품목 선택 (예약금: 20,000원)</label>
+                <div class="item-category-selection">
+                    <input type="radio" id="macbook" name="item_category" value="맥북" required>
+                    <label for="macbook">맥북</label>
+                    <input type="radio" id="windows" name="item_category" value="윈도우" required>
+                    <label for="windows">윈도우</label>
+                    <input type="radio" id="monitor_item" name="item_category" value="모니터" required>
+                    <label for="monitor_item">모니터</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="item_details">세부 요청 사항</label>
+                <textarea id="item_details" name="item_details" placeholder="필요한 모델, 수량 등 구체적인 내용을 입력해 주세요. (선택 사항)"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-top: 30px;">
+                <button type="submit" class="submit-btn" style="flex: 1; margin-right: 10px;">
+                    대여 신청 및 결제하기
+                </button>
+
+                <button type="button"
+                        class="submit-btn"
+                        style="flex: 1; background-color: #6c757d;"
+                        onclick="location.href='{{ url_for('rent_page') }}'">
+                    목록으로 돌아가기
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+    let currentRentalId = null;
+    window.isPaymentSuccess = false;
+    let popupWindow = null; // 팝업 창 객체를 저장할 변수 추가
+
+    function getFormData() {
+        const form = document.querySelector('form');
+        return new FormData(form);
+    }
+
+    // 🟢 [수정] 팝업 닫힘 시 임시 레코드를 삭제하는 로직
+    window.handlePopupClose = function() {
+        // 결제가 성공하지 않았고, 임시 신청 ID가 존재할 경우에만 삭제 요청
+        if (!window.isPaymentSuccess && currentRentalId) {
+
+            // 🚨 서버의 /rent/cancel 엔드포인트로 삭제 요청
+            fetch('{{ url_for("rent_cancel") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'rental_id=' + currentRentalId
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log(`임시 신청 ID ${currentRentalId} 삭제 완료.`);
+                    currentRentalId = null;
+                } else {
+                    console.error('임시 신청 삭제 실패:', data.message);
+                }
+            })
+            .catch(error => console.error('삭제 네트워크 오류:', error));
+        }
+    }
+
+
+    function handleRentApply(event) {
+        event.preventDefault();
+        const formData = getFormData();
+
+        // 🔴 [수정] 품목 미선택 시 JavaScript에서 확실하게 막음
+        if (!formData.get('item_category')) {
+            alert('품목 카테고리를 선택해주세요.');
+            return;
+        }
+
+        // 이미 팝업이 열려있는지 확인 (중복 요청 방지)
+        if (popupWindow && !popupWindow.closed) {
+             popupWindow.focus();
+             return;
+        }
+
+
+        // 1. 서버에 대여 임시 신청 요청 (rent_submit 엔드포인트 사용)
+        fetch('{{ url_for("rent_submit") }}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(error => Promise.reject(error));
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                currentRentalId = data.rental_id;
+                window.isPaymentSuccess = false;
+
+                // 🟢 [수정] 팝업 객체를 저장하여 감시
+                popupWindow = loadPaymentPopup(currentRentalId);
+            } else {
+                alert('신청 실패: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            const msg = error.message || '네트워크 오류가 발생했습니다.';
+            alert('신청 실패: ' + msg);
+        });
+    }
+
+    // 팝업 로드 함수: window.open()을 사용하도록 유지
+    function loadPaymentPopup(rentalId) {
+        const popupUrl = '{{ url_for("payment_popup") }}?rental_id=' + rentalId;
+        const newWindow = window.open(popupUrl, 'PaymentWindow', 'width=500,height=600,scrollbars=yes,resizable=no');
+
+        // 🟢 [핵심 수정] 팝업이 닫혔는지 주기적으로 확인하는 로직 추가
+        const checkPopup = setInterval(() => {
+            if (!newWindow || newWindow.closed) {
+                clearInterval(checkPopup);
+                window.handlePopupClose(); // 팝업 닫힘 시 삭제 로직 실행
+            }
+        }, 500); // 0.5초마다 체크
+
+        return newWindow;
+    }
+</script>
+</body>
+</html>

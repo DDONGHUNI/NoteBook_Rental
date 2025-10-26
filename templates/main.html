@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>팀 503 프로젝트 메인</title>
+
+    <script>
+        // Flask의 flash 메시지를 가져와 alert으로 표시하고 소비합니다.
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                var message = "";
+                {% for message in messages %}
+                    // 로그인 실패나 경고 메시지 외에, 로그아웃 메시지 등도 여기서 소비됩니다.
+                    message += "{{ message }}\n";
+                {% endfor %}
+                alert(message.trim());
+            {% endif %}
+        {% endwith %}
+    </script>
+
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .kt-header-image { width: 80%; max-width: 800px; margin-bottom: 30px; }
+
+        /* 503 로고, 문구, 로그인 메뉴를 담을 최상위 컨테이너 */
+        .header-content-container {
+            display: inline-flex;
+            align-items: center;
+            gap: 25px; /* 간격 살짝 늘림 */
+
+            margin: 0 auto 30px auto;
+            padding: 0;
+
+            border-bottom: 1px solid #eee;
+            justify-content: flex-start;
+        }
+
+        /* 503 로고와 메인 문구 컨테이너 */
+        .main-heading-left {
+            display: flex;
+            align-items: center;
+            gap: 27px; /* 로고와 텍스트 사이 간격을 8px로 조정 */
+        }
+        .main-heading-left img {
+            width: 80px;
+            height: 80px;
+            margin: 0;
+        }
+        .main-heading-left h1 {
+            font-size: 1.5em;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        /* 로그인/회원가입 메뉴 스타일 */
+        .auth-menu {
+            white-space: nowrap;
+            margin: 0;
+            font-size: 0.9em;
+            padding: 0;
+        }
+        .auth-menu a {
+            text-decoration: none;
+            color: #007bff;
+            margin: 0 3px;
+        }
+
+        /* 기존 프로젝트 카드 스타일 유지 */
+        .project-section { display: flex; justify-content: center; gap: 50px; margin-top: 50px; }
+        .project-card {
+            border: 1px solid #ddd;
+            padding: 20px;
+            width: 200px;
+            text-align: center;
+            border-radius: 8px;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+            text-decoration: none;
+            color: inherit;
+            transition: background-color 0.3s;
+        }
+        .project-card:hover {
+            background-color: #f0f0f0;
+            cursor: pointer;
+        }
+        .project-card img {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <img src="{{ url_for('static', filename='kt_cloud_logo.png') }}" alt="KT Cloud Tech Up" class="kt-header-image">
+
+    <div style="text-align: center;">
+        <div class="header-content-container">
+
+            <div class="main-heading-left">
+                <img src="{{ url_for('static', filename='503_logo.png') }}" alt="팀 503 로고">
+                <h1>팀 503 프로젝트 메인 페이지 입니다.</h1>
+            </div>
+
+            <p class="auth-menu">
+                {% if session.id %}
+                    환영합니다, <b>{{ session.name }}</b>님! |
+                    <a href="{{ url_for('profile') }}">마이페이지</a> |
+                    <a href="{{ url_for('logout') }}">로그아웃</a>
+                {% else %}
+                    <a href="{{ url_for('login', next=url_for('main_page')) }}">로그인</a> |
+                    <a href="{{ url_for('register', next=url_for('main_page')) }}">회원가입</a>
+                {% endif %}
+            </p>
+
+        </div>
+    </div>
+
+    <div class="project-section">
+
+        <a href="{{ url_for('rent_page') }}" class="project-card">
+            <img src="{{ url_for('static', filename='notebook.png') }}" alt="노트북 아이콘">
+            <h3>노트북 대여</h3>
+        </a>
+
+        <a href="{{ url_for('hacking_game_page') }}" class="project-card">
+            <img src="{{ url_for('static', filename='hacking.jpg') }}" alt="웹해킹 게임 아이콘">
+            <h3>웹해킹 게임</h3>
+        </a>
+    </div>
+
+</body>
+</html>

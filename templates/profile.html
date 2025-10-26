@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>마이페이지</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .user-info {
+            list-style: none;
+            padding: 0;
+            width: 300px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .user-info li {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        .user-info li:last-child {
+            border-bottom: none;
+        }
+        .label {
+            font-weight: bold;
+        }
+        .actions a {
+            margin-right: 15px;
+            text-decoration: none;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <h1>마이페이지 - {{ name }}님</h1>
+
+    <h2>나의 정보</h2>
+
+    <ul class="user-info">
+        <li><span class="label">이름</span> <span>{{ name }}</span></li>
+        <li><span class="label">아이디</span> <span>{{ user_id }}</span></li>
+        <li><span class="label">이메일</span> <span>{{ email }}</span></li>
+        <li><span class="label">과정명</span> <span>{{ course }}</span></li>
+    </ul>
+
+    <div class="actions">
+        <a href="{{ url_for('logout') }}">로그아웃</a>
+        <a href="{{ url_for('main_page') }}">메인 페이지로 돌아가기</a>
+    </div>
+
+</body>
+</html>
